@@ -62,6 +62,25 @@ class ExternalLLMProcessor:
         start_time = time.time()
         logger.info(f"A iniciar processamento com {self.provider}/{self.model}, requisitos com {len(requirements_text)} caracteres")
         
+        # Carregar chaves de API mais recentes do ambiente (para evitar problemas de cache)
+        current_env_keys = {
+            "openai": os.getenv("OPENAI_API_KEY"),
+            "deepseek": os.getenv("DEEPSEEK_API_KEY"),
+            "qwen": os.getenv("QWEN_API_KEY"),
+            "gemini": os.getenv("GEMINI_API_KEY")
+        }
+        
+        # Atualizar cache interno de chaves com os valores atuais do ambiente
+        self.env_api_keys = current_env_keys
+        
+        # Log para diagnóstico (sem expor a chave completa)
+        for provider, key in self.env_api_keys.items():
+            if key:
+                masked_key = key[:5] + "..." + key[-4:] if len(key) > 10 else "***"
+                logger.info(f"Chave {provider} carregada: {masked_key}")
+            else:
+                logger.warning(f"Chave {provider} não configurada")
+        
         # Verificar se tem chave de API fornecida diretamente ou via variável de ambiente
         api_key_to_use = self.api_key or self.env_api_keys.get(self.provider)
         
@@ -69,7 +88,9 @@ class ExternalLLMProcessor:
             error_msg = f"Chave de API para {self.provider} não configurada. Configure a chave na interface ou no arquivo .env."
             logger.error(error_msg)
             return {"error": error_msg}
-            
+        else:
+            logger.info(f"Usando chave do provedor {self.provider} para processamento")
+        
         # Usar a chave de API apropriada
         self.api_key = api_key_to_use
         
