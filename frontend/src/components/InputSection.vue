@@ -3,20 +3,19 @@
     <h3>Introduza os Requisitos</h3>
     <textarea 
       v-model="requirementsText" 
-      placeholder="Exemplo: O sistema deve permitir aos utilizadores registarem-se com nome, email e password. Cada utilizador pode criar vários projetos..."
+      placeholder="Exemplo: RF1. O sistema deve permitir aos utilizadores registarem-se com nome, email e password. RF2. Cada utilizador pode criar vários projetos..."
       rows="10"
       @keydown.ctrl.enter="emitProcess"
     ></textarea>
     
-    <ApiKeyStatus :show="processingMethod === 'llm_chatgpt'" />
     <div class="controls">
       <div class="input-group">
         <label for="processing-method">Método de processamento:</label>
         <select id="processing-method" v-model="processingMethod" @change="handleMethodChange">
           <option value="llm">LLM Local (Llama)</option>
-          <option value="llm_chatgpt">LLM Externo</option>
-          <option value="hybrid">Híbrido (NLP Avançado + LLM)</option>
+          <option value="llm_openrouter">LLM Externo (OpenRouter)</option>
           <option value="spacy_textacy">NLP Avançado (spaCy + textacy)</option>
+          <option value="hybrid">Híbrido (NLP + LLM)</option>
         </select>
       </div>
       
@@ -30,50 +29,59 @@
         />
       </div>
       
-      <div class="input-group" v-if="processingMethod === 'llm_chatgpt'">
-        <label for="llm-provider">Provedor LLM:</label>
-        <select id="llm-provider" v-model="llmProvider">
-          <option value="openai">OpenAI (ChatGPT)</option>
-          <option value="deepseek">Deepseek</option>
-          <option value="qwen">Qwen (Alibaba Cloud)</option>
-          <option value="gemini">Google Gemini Pro</option>
+      <div class="input-group" v-if="processingMethod === 'llm_openrouter'">
+        <label for="openrouter-model">Modelo OpenRouter (opcional):</label>
+        <select id="openrouter-model" v-model="openrouterModel">
+          <option value="">Padrão (gpt-3.5-turbo)</option>
+          <option value="openai/gpt-3.5-turbo">GPT-3.5 Turbo</option>
+          <option value="openai/gpt-4">GPT-4</option>
+          <option value="openai/gpt-4-turbo">GPT-4 Turbo</option>
+          <option value="anthropic/claude-3-haiku">Claude 3 Haiku</option>
+          <option value="anthropic/claude-3-sonnet">Claude 3 Sonnet</option>
+          <option value="meta-llama/llama-3.1-8b-instruct">Llama 3.1 8B</option>
+          <option value="meta-llama/llama-3.1-70b-instruct">Llama 3.1 70B</option>
+          <option value="google/gemma-2-9b-it">Gemma 2 9B</option>
         </select>
       </div>
       
-      <div class="input-group" v-if="processingMethod === 'llm_chatgpt'">
-        <label for="api-key">Chave da API (opcional):</label>
+      <!-- Componente para mostrar status das chaves de API -->
+      <ApiKeyStatus v-if="processingMethod === 'llm_openrouter'" />
+      
+      <div class="input-group" v-if="processingMethod === 'llm_openrouter'">
+        <label for="api-key">Chave de API OpenRouter (opcional se configurada no servidor):</label>
         <input 
           id="api-key"
           type="password" 
           v-model="apiKey" 
-          :placeholder="'Nova chave para ' + getProviderName() + ' (opcional)'" 
+          placeholder="OpenRouter API Key (sk-or-...)" 
         />
-        <small class="help-text">Deixe vazio para usar a chave configurada no servidor (se disponível)</small>
+        <small class="help-text">
+          Deixe vazio para usar a chave configurada no servidor ou introduza uma nova chave temporária
+        </small>
       </div>
       
-      <div class="buttons" v-if="processingMethod === 'llm_chatgpt'">
+      <div class="button-group" v-if="processingMethod === 'llm_openrouter'">
         <button 
           @click="emitProcessWithEnvKey" 
           :disabled="processing"
-          class="env-key-button"
-          :title="'Usar a chave do ' + getProviderName() + ' configurada no servidor'"
+          class="btn-primary"
         >
-          {{ processing ? 'A processar...' : `Processar com chave do servidor` }}
+          {{ processing ? 'A processar...' : 'Processar com chave do servidor' }}
         </button>
-
         <button 
-          @click="emitProcess" 
+          @click="emitProcessWithNewKey" 
           :disabled="processing || !apiKey"
-          class="custom-key-button"
-          :title="'Usar a chave do ' + getProviderName() + ' inserida acima'"
+          class="btn-secondary"
         >
-          {{ processing ? 'A processar...' : `Processar com nova chave` }}
+          {{ processing ? 'A processar...' : 'Processar com nova chave' }}
         </button>
       </div>
+      
       <button 
         v-else
         @click="emitProcess" 
         :disabled="processing"
+        class="btn-primary"
       >
         {{ processing ? 'A processar...' : 'Processar' }}
       </button>
@@ -82,7 +90,7 @@
 </template>
 
 <script>
-import ApiKeyStatus from './ApiKeyStatus.vue';
+import ApiKeyStatus from './ApiKeyStatus.vue'
 
 export default {
   name: 'InputSection',
@@ -94,39 +102,15 @@ export default {
       requirementsText: '',
       modelPath: '',
       apiKey: '',
+      openrouterModel: '',
       processingMethod: 'llm',
-      llmProvider: 'openai',
       processing: false
     }
   },
   methods: {
-    getProviderName() {
-      switch(this.llmProvider) {
-        case 'openai':
-          return 'do ChatGPT';
-        case 'deepseek':
-          return 'do Deepseek';
-        case 'qwen':
-          return 'do Qwen';
-        case 'gemini':
-          return 'do Google Gemini Pro';
-        default:
-          return 'do LLM';
-      }
-    },
-    getButtonText() {
-      if (this.processingMethod === 'llm_chatgpt') {
-        const provider = this.llmProvider === 'openai' ? 'ChatGPT' : 
-                        this.llmProvider === 'deepseek' ? 'Deepseek' : 
-                        this.llmProvider === 'qwen' ? 'Qwen' :
-                        this.llmProvider === 'gemini' ? 'Gemini Pro' : 'LLM';
-        return `Processar com ${provider}`;
-      }
-      return 'Processar';
-    },
     handleMethodChange() {
-      // Limpar a chave da API quando trocar de ChatGPT para outros métodos
-      if (this.processingMethod !== 'llm_chatgpt') {
+      // Reset API key when changing from OpenRouter to other methods
+      if (this.processingMethod !== 'llm_openrouter') {
         this.apiKey = '';
       }
     },
@@ -136,38 +120,19 @@ export default {
         return;
       }
       
-      // Se for método LLM externo com chave personalizada, verificar se tem chave
-      if (this.processingMethod === 'llm_chatgpt' && !this.apiKey.trim()) {
-        alert(`A chave da API ${this.getProviderName()} é obrigatória para utilizar este método com chave personalizada.`);
-        return;
-      }
-      
       this.processing = true;
-      
-      // Emitir evento para o componente pai com os parâmetros adequados
-      const requestData = {
+      this.$emit('process-requirements', {
         text: this.requirementsText,
+        modelPath: this.modelPath,
         processingMethod: this.processingMethod,
-        useEnvKey: false // Indica que não deve usar a chave do .env
-      };
-      
-      // Adicionar parâmetros específicos conforme o método selecionado
-      if (this.processingMethod === 'llm' || this.processingMethod === 'hybrid') {
-        requestData.modelPath = this.modelPath;
-      }
-      
-      if (this.processingMethod === 'llm_chatgpt') {
-        requestData.api_key = this.apiKey;
-        requestData.llm_provider = this.llmProvider;
-      }
-      
-      this.$emit('process-requirements', requestData);
+        openrouterModel: this.openrouterModel,
+        useEnvKey: true
+      });
       
       setTimeout(() => {
         this.processing = false;
       }, 500);
     },
-    
     emitProcessWithEnvKey() {
       if (!this.requirementsText.trim()) {
         alert("Por favor, introduza os requisitos para processar.");
@@ -175,21 +140,38 @@ export default {
       }
       
       this.processing = true;
-      
-      // Emitir evento para o componente pai com os parâmetros adequados
-      const requestData = {
+      this.$emit('process-requirements', {
         text: this.requirementsText,
+        modelPath: this.modelPath,
         processingMethod: this.processingMethod,
-        useEnvKey: true, // Indica que deve usar a chave do .env
-        llm_provider: this.llmProvider
-      };
+        openrouterModel: this.openrouterModel,
+        useEnvKey: true
+      });
       
-      // Adicionar parâmetros específicos para modelo Llama, se necessário
-      if (this.processingMethod === 'llm' || this.processingMethod === 'hybrid') {
-        requestData.modelPath = this.modelPath;
+      setTimeout(() => {
+        this.processing = false;
+      }, 500);
+    },
+    emitProcessWithNewKey() {
+      if (!this.requirementsText.trim()) {
+        alert("Por favor, introduza os requisitos para processar.");
+        return;
       }
       
-      this.$emit('process-requirements', requestData);
+      if (!this.apiKey.trim()) {
+        alert("Por favor, introduza uma chave de API para usar este método.");
+        return;
+      }
+      
+      this.processing = true;
+      this.$emit('process-requirements', {
+        text: this.requirementsText,
+        modelPath: this.modelPath,
+        processingMethod: this.processingMethod,
+        openrouterModel: this.openrouterModel,
+        apiKey: this.apiKey,
+        useEnvKey: false
+      });
       
       setTimeout(() => {
         this.processing = false;
@@ -200,78 +182,125 @@ export default {
 </script>
 
 <style scoped>
+.input-section {
+  background: white;
+  padding: 2rem;
+  border-radius: 10px;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+  margin-bottom: 2rem;
+}
+
+.input-section h3 {
+  margin-top: 0;
+  color: #2c3e50;
+  font-size: 1.5rem;
+}
+
+textarea {
+  width: 100%;
+  padding: 1rem;
+  border: 2px solid #e0e6ed;
+  border-radius: 8px;
+  font-size: 1rem;
+  line-height: 1.5;
+  resize: vertical;
+  font-family: inherit;
+}
+
+textarea:focus {
+  outline: none;
+  border-color: #3498db;
+}
+
 .controls {
-  margin-top: 15px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  margin-top: 1rem;
 }
 
 .input-group {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
+  margin-bottom: 1rem;
 }
 
-label {
-  font-size: 0.9rem;
-  color: #555;
+.input-group label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+  color: #2c3e50;
+}
+
+.input-group input, .input-group select {
+  width: 100%;
+  padding: 0.75rem;
+  border: 2px solid #e0e6ed;
+  border-radius: 6px;
+  font-size: 1rem;
+}
+
+.input-group input:focus, .input-group select:focus {
+  outline: none;
+  border-color: #3498db;
 }
 
 .help-text {
-  font-size: 0.8rem;
-  color: #666;
-  margin-top: 3px;
-  font-style: italic;
+  display: block;
+  margin-top: 0.25rem;
+  color: #7f8c8d;
+  font-size: 0.875rem;
 }
 
-select {
-  padding: 8px 12px;
-  border: 1px solid #ddd;
-  border-radius: 4px;
-  font-size: 0.9rem;
-  background-color: white;
+.button-group {
+  display: flex;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.btn-primary, .btn-secondary {
+  padding: 0.75rem 1.5rem;
+  border: none;
+  border-radius: 6px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  flex: 1;
+}
+
+.btn-primary {
+  background: #3498db;
+  color: white;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #2980b9;
+}
+
+.btn-secondary {
+  background: #95a5a6;
+  color: white;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: #7f8c8d;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 button {
-  margin-top: 10px;
-  align-self: flex-end;
-}
-
-.buttons {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  align-self: flex-end;
-}
-
-.env-key-button {
-  background-color: #4caf50;
+  width: 100%;
+  padding: 0.75rem 1.5rem;
+  background: #3498db;
   color: white;
+  border: none;
+  border-radius: 6px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease;
 }
 
-.custom-key-button {
-  background-color: #2196f3;
-  color: white;
-}
-
-@media (min-width: 768px) {
-  .controls {
-    flex-direction: row;
-    align-items: flex-end;
-  }
-
-  .input-group {
-    flex: 1;
-  }
-  
-  button {
-    margin-top: 0;
-  }
-  
-  .buttons {
-    flex-direction: row;
-    margin-top: 0;
-  }
+button:hover:not(:disabled) {
+  background: #2980b9;
 }
 </style>
