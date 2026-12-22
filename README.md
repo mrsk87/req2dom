@@ -25,7 +25,7 @@ The result is a starting point: automatic extraction makes mistakes, so review t
 
 ## Getting started
 
-Requirements: Python 3.11 or 3.12 and Node.js 20.19+.
+Requirements: Python 3.11 or 3.12 and Node.js 22+.
 
 ```bash
 git clone https://github.com/mrsk87/req2dom.git
