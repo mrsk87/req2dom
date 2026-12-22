@@ -1,0 +1,3 @@
+# Optional: only for the Stanza method. It installs PyTorch, which is a large download.
+-r requirements.txt
+stanza>=1.9,<2

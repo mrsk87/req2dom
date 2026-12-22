@@ -1,114 +1,73 @@
-<template>
-  <div class="app">
-    <header>
-      <h1>req2dom</h1>
-      <h2>Conversão de Requisitos para Classes de Domínio</h2>
-    </header>
-    
-    <main>
-      <InputSection @process-requirements="processRequirements" />
-      
-      <OutputSection 
-        :xml-content="xmlContent"
-        :loading="loading"
-        :error="error"
-      />
-    </main>
-    
-    <footer>
-      <p>req2dom - Projeto de conversão de requisitos para classes de domínio</p>
-    </footer>
-  </div>
-</template>
+<script setup>
+import DiagramPreview from './components/DiagramPreview.vue'
+import ExportPanel from './components/ExportPanel.vue'
+import RequirementsForm from './components/RequirementsForm.vue'
+import { useDiagram } from './composables/useDiagram.js'
 
-<script>
-import InputSection from './components/InputSection.vue'
-import OutputSection from './components/OutputSection.vue'
-
-export default {
-  name: 'App',
-  components: {
-    InputSection,
-    OutputSection
-  },
-  data() {
-    return {
-      xmlContent: '',
-      loading: false,
-      error: null,
-      apiUrl: 'http://localhost:8000/api'
-    }
-  },
-  methods: {
-    async processRequirements(requestData) {
-      this.loading = true
-      this.error = null
-      this.xmlContent = ''
-      
-      try {
-        console.log(`A enviar pedido para: ${this.apiUrl}/process com método: ${requestData.processingMethod}`)
-        
-        // Preparar os dados do pedido
-        const requestBody = {
-          text: requestData.text,
-          processing_method: requestData.processingMethod || "llm"
-        }
-        
-        // Adicionar parâmetros opcionais conforme necessário
-        if (requestData.modelPath) {
-          requestBody.model_path = requestData.modelPath;
-        }
-        
-        // Adicionar motor NLP se especificado (para modo híbrido)
-        if (requestData.nlpEngine) {
-          requestBody.nlp_engine = requestData.nlpEngine;
-        }
-        
-        // Se não for para usar a chave do .env e tiver uma chave de API fornecida
-        if (!requestData.useEnvKey && requestData.apiKey) {
-          requestBody.api_key = requestData.apiKey;
-        }
-        
-        // Se tiver o modelo OpenRouter, incluir no pedido
-        if (requestData.openrouterModel) {
-          requestBody.openrouter_model = requestData.openrouterModel;
-        }
-        
-        // Se for para usar as chaves do .env, adicionar flag especial
-        if (requestData.useEnvKey) {
-          requestBody.use_env_key = true;
-        }
-        
-        const response = await fetch(`${this.apiUrl}/process`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify(requestBody)
-        })
-        
-        if (!response.ok) {
-          throw new Error(`Erro HTTP: ${response.status} - ${response.statusText}`)
-        }
-
-        const result = await response.json()
-        
-        if (result.success) {
-          this.xmlContent = result.xml_content
-        } else {
-          this.error = result.error || "Ocorreu um problema ao processar os requisitos."
-        }
-      } catch (error) {
-        console.error("Erro ao comunicar com a API:", error)
-        this.error = `Erro de comunicação com o servidor: ${error.message}.\nVerifique se o backend está em execução em ${this.apiUrl}.`
-      } finally {
-        this.loading = false
-      }
-    }
-  }
-}
+const { diagram, error, isLoading, generate } = useDiagram()
 </script>
 
-<style>
-/* Os estilos globais serão importados no main.js */
+<template>
+  <header>
+    <h1>req2dom</h1>
+    <p>Transforma requisitos em diagramas de classes</p>
+  </header>
+  <main>
+    <RequirementsForm class="panel" :loading="isLoading" @submit="generate" />
+    <section class="panel result" aria-live="polite">
+      <p v-if="isLoading">A analisar os requisitos...</p>
+      <p v-else-if="error" class="error" role="alert">{{ error }}</p>
+      <template v-else-if="diagram">
+        <DiagramPreview :classes="diagram.classes" :layout="diagram.layout" />
+        <ExportPanel :diagram="diagram" />
+      </template>
+      <p v-else class="empty">O diagrama aparece aqui. Escreve os requisitos ou usa o exemplo.</p>
+    </section>
+  </main>
+</template>
+
+<style scoped>
+header {
+  padding: 1.25rem clamp(1rem, 4vw, 2.5rem);
+  background: var(--navy);
+  color: #fff;
+}
+h1 {
+  font-size: 1.5rem;
+}
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  max-width: 90rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+.panel {
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+.result {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  align-content: start;
+}
+.empty {
+  color: var(--muted);
+}
+.error {
+  padding: 0.875rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--error-soft);
+  color: var(--error);
+}
+@media (min-width: 60rem) {
+  main {
+    grid-template-columns: 24rem minmax(0, 1fr);
+    padding: 1.5rem;
+  }
+}
 </style>

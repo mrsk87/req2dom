@@ -1,13 +1,6 @@
-fastapi>=0.104.1,<1
-uvicorn>=0.24.0,<1
-pydantic>=2.4.2,<3
-requests>=2.31.0
-lxml>=4.9.3
-spacy>=3.0.0
-textacy>=0.12.0
-python-dotenv>=1.0.0
-stanza>=1.5.0
-# Para instalar o modelo em português: python -m spacy download pt_core_news_lg
-# Para instalar o modelo em inglês: python -m spacy download en_core_web_lg
-# NLTK removido - não é mais necessário para NLP alternativo
-# Para usar o Stanza: python -c "import stanza; stanza.download('pt')"
+fastapi>=0.115,<1
+httpx>=0.27,<1
+pydantic>=2.9,<3
+pydantic-settings>=2.6,<3
+spacy>=3.8,<4
+uvicorn>=0.32,<1
